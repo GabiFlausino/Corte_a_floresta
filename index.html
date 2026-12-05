@@ -1873,7 +1873,7 @@
   <div id="tela-lobby">
     <!-- ⚠️ TEMPORÁRIO, SÓ PARA TESTES: apagar este botão (e o código "MODO TESTE") antes da versão final -->
     <button class="btn-resetar" id="btn-resetar">🗑️ Resetar</button>
-    <div id="versao-jogo">versão 23</div>
+    <div id="versao-jogo">versão 24</div>
     <div class="botoes-topo">
       <div class="menu">
         <button class="btn-simples btn-menu" aria-label="Menu">☰</button>
@@ -3182,9 +3182,9 @@
   });
   mostrarBotaoAuto();
   document.getElementById("pagina-lojagemas").addEventListener("click", () => setTimeout(mostrarBotaoAuto, 0));
-  // Autoclicker: 35 cliques por segundo no meio da árvore, só durante a partida
+  // Autoclicker: 20 cliques por segundo no meio da árvore, só durante a partida
   // (conta o tempo de verdade: se o celular atrasar um pouco, ele compensa com mais cliques)
-  const AUTO_POR_SEGUNDO = 35;
+  const AUTO_POR_SEGUNDO = 20;
   let autoDevendo = 0, autoAntes = performance.now();
   setInterval(() => {
     const agora = performance.now();
