@@ -1873,7 +1873,7 @@
   <div id="tela-lobby">
     <!-- ⚠️ TEMPORÁRIO, SÓ PARA TESTES: apagar este botão (e o código "MODO TESTE") antes da versão final -->
     <button class="btn-resetar" id="btn-resetar">🗑️ Resetar</button>
-    <div id="versao-jogo">versão 22</div>
+    <div id="versao-jogo">versão 23</div>
     <div class="botoes-topo">
       <div class="menu">
         <button class="btn-simples btn-menu" aria-label="Menu">☰</button>
@@ -3981,21 +3981,32 @@
 
 
 
+  // Números grandes abreviados, igual ao Roblox: a partir de 1 bilhão vira "1,23 bi", "4,5 tri", "2 qua"...
+  function abreviar(n) {
+    if (n === Infinity) return "∞";
+    // (a lista fica aqui dentro porque o jogo já usa números antes desta parte do código ser lida)
+    for (const [v, nome] of [[1e33, "dec"], [1e30, "non"], [1e27, "oct"], [1e24, "sep"], [1e21, "sex"], [1e18, "qui"], [1e15, "qua"], [1e12, "tri"], [1e9, "bi"]]) {
+      if (n >= v) {
+        const x = Math.floor(n / v * 100) / 100;   // corta (não arredonda), para nunca mostrar mais do que tem
+        return x.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " " + nome;
+      }
+    }
+    return null;
+  }
   function fmtGanho(n) {
+    if (n >= 1e9) return abreviar(n);
     return n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   }
   // Número curtinho para o lobby (ex.: 500 mil, 1,25 mi)
   function fmtCurto(n) {
     if (n === Infinity) return "∞";
-    if (n >= 1e15) return fmtGanho(Math.round(n / 1e13) / 100) + " quatri";
-    if (n >= 1e12) return fmtGanho(Math.round(n / 1e10) / 100) + " tri";
-    if (n >= 1e9) return fmtGanho(Math.round(n / 1e7) / 100) + " bi";
+    if (n >= 1e9) return abreviar(n);
     if (n >= 1000000) return fmtGanho(n / 1000000) + " mi";
     if (n >= 1000) return fmtGanho(n / 1000) + " mil";
     return fmt(n);
   }
   // Número com separador de milhar (ex.: 12.345)
-  function fmt(n) { return Math.floor(n).toLocaleString("pt-BR"); }
+  function fmt(n) { return n >= 1e9 ? abreviar(n) : Math.floor(n).toLocaleString("pt-BR"); }
 
   // ===== Progresso salvo no navegador (mundos já concluídos) =====
   const CHAVE_SALVO = PREFIXO + "concluidos";
