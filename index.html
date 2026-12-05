@@ -12,23 +12,34 @@
     if (!window.matchMedia || !matchMedia("(pointer: coarse)").matches) return;
     var meta = document.querySelector('meta[name="viewport"]');
     var ESCALA = 0.55;   // quanto encolhe (menor = tudo menor)
-    function ajustar() {
-      var deitado = screen.orientation && screen.orientation.type ? screen.orientation.type.indexOf("landscape") === 0 : innerWidth > innerHeight;
+    function deitado() {
+      return screen.orientation && screen.orientation.type ? screen.orientation.type.indexOf("landscape") === 0 : innerWidth > innerHeight;
+    }
+    function larguraTela() {   // largura de verdade da tela (sem o encolhimento)
       var a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height);
-      var largura = Math.round((deitado ? b : a) / ESCALA);
-      var novo = "width=" + largura + ", viewport-fit=cover";
+      return deitado() ? b : a;
+    }
+    function ajustar() {
+      var largura = Math.round(larguraTela() / ESCALA);
+      var esc = (larguraTela() / largura).toFixed(4);
+      // fixa a largura E o encolhimento (assim o navegador não "desfaz" ao entrar ou sair da tela cheia)
+      var novo = "width=" + largura + ", initial-scale=" + esc + ", minimum-scale=" + esc + ", maximum-scale=" + esc + ", user-scalable=no, viewport-fit=cover";
       if (meta.getAttribute("content") === novo) meta.setAttribute("content", "width=device-width, viewport-fit=cover");   // força recalcular
       meta.setAttribute("content", novo);
     }
+    function conferir() {   // se o navegador desfez o tamanho, aplica de novo
+      var esperado = Math.round(larguraTela() / ESCALA);
+      var esc = window.visualViewport ? visualViewport.scale : 1;
+      if (Math.abs(innerWidth - esperado) > 30 || Math.abs(esc - ESCALA) > 0.08) ajustar();
+    }
     ajustar();
-    // ao entrar/sair da tela cheia o navegador às vezes esquece o tamanho: aplica de novo
-    document.addEventListener("fullscreenchange", function () { setTimeout(ajustar, 50); setTimeout(ajustar, 400); });
-    addEventListener("resize", function () {
-      var esperado = Math.round((innerWidth > innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)) / ESCALA);
-      if (Math.abs(innerWidth - esperado) > 30) setTimeout(ajustar, 50);
-    });
-    if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener("change", ajustar);
-    else addEventListener("orientationchange", ajustar);
+    if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener("change", function () { setTimeout(ajustar, 100); });
+    else addEventListener("orientationchange", function () { setTimeout(ajustar, 100); });
+    document.addEventListener("fullscreenchange", function () { setTimeout(ajustar, 60); setTimeout(conferir, 400); setTimeout(conferir, 1000); });
+    addEventListener("resize", function () { setTimeout(conferir, 60); });
+    if (window.visualViewport) visualViewport.addEventListener("resize", function () { setTimeout(conferir, 60); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(conferir, 100); });
+    setInterval(conferir, 1500);   // garantia: confere de vez em quando
   })();
 </script>
 <title>Corte a Floresta</title>
@@ -1862,7 +1873,7 @@
   <div id="tela-lobby">
     <!-- ⚠️ TEMPORÁRIO, SÓ PARA TESTES: apagar este botão (e o código "MODO TESTE") antes da versão final -->
     <button class="btn-resetar" id="btn-resetar">🗑️ Resetar</button>
-    <div id="versao-jogo">versão 21</div>
+    <div id="versao-jogo">versão 22</div>
     <div class="botoes-topo">
       <div class="menu">
         <button class="btn-simples btn-menu" aria-label="Menu">☰</button>
@@ -3171,14 +3182,24 @@
   });
   mostrarBotaoAuto();
   document.getElementById("pagina-lojagemas").addEventListener("click", () => setTimeout(mostrarBotaoAuto, 0));
-  // Autoclicker: 20 cliques por segundo no meio da árvore, só durante a partida
+  // Autoclicker: 35 cliques por segundo no meio da árvore, só durante a partida
+  // (conta o tempo de verdade: se o celular atrasar um pouco, ele compensa com mais cliques)
+  const AUTO_POR_SEGUNDO = 35;
+  let autoDevendo = 0, autoAntes = performance.now();
   setInterval(() => {
-    if (!passeAtivo("auto") || !jogoAtivo || document.hidden || telaJogo.hidden) return;
+    const agora = performance.now();
+    const passou = Math.min(0.25, (agora - autoAntes) / 1000);
+    autoAntes = agora;
+    if (!passeAtivo("auto") || !jogoAtivo || document.hidden || telaJogo.hidden) { autoDevendo = 0; return; }
+    autoDevendo += passou * AUTO_POR_SEGUNDO;
     const r = elArvore.getBoundingClientRect();
-    const ev = new MouseEvent("click", { clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.6 });
-    ev.auto = true;
-    elArvore.dispatchEvent(ev);
-  }, 50);
+    while (autoDevendo >= 1) {
+      autoDevendo -= 1;
+      const ev = new MouseEvent("click", { clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.6 });
+      ev.auto = true;
+      elArvore.dispatchEvent(ev);
+    }
+  }, 25);
 
   // =====================================================================
   // ===== Conquistas (contam todos os universos) ========================
@@ -6509,11 +6530,9 @@
   const ehCelular = window.matchMedia("(pointer: coarse)").matches;
   function deitarCelular() {
     if (!ehCelular || !config.deitado) return;
-    const travar = () => { try { screen.orientation.lock("landscape").catch(() => {}); } catch (e) {} };
-    const el = document.documentElement;
-    if (!document.fullscreenElement && el.requestFullscreen) {
-      el.requestFullscreen({ navigationUI: "hide" }).then(travar).catch(travar);
-    } else travar();
+    // (não entra mais em tela cheia sozinho: a tela cheia do navegador desfazia o tamanho menor das caixas.
+    //  Trava a tela deitada quando o jogo está instalado na tela inicial, que já abre sem as barras do navegador.)
+    try { screen.orientation.lock("landscape").catch(() => {}); } catch (e) {}
   }
   function endireitarCelular() {
     try { screen.orientation.unlock(); } catch (e) {}
